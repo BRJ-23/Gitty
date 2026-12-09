@@ -1,33 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Laptop, UserRound } from 'lucide-react'
+import { Check, ChevronRight, Laptop } from 'lucide-react'
 import { FitAddon } from 'xterm-addon-fit'
 import { Terminal } from 'xterm'
+import GitGraph from './components/GitGraph'
+import { routeCommitGraph } from './core/graphRouting'
 import githubIcon from './assets/github-light.svg'
 import 'xterm/css/xterm.css'
 import './Proyecto.css'
 
 type ProyectoProps = {
   folderPath: string
-}
-
-type CommitGraphNodeProps = {
-  imageSrc?: string
-}
-
-function CommitGraphNode({ imageSrc }: CommitGraphNodeProps) {
-  return (
-    <span className="project-window__commit-graph-node">
-      {imageSrc ? (
-        <img
-          className="project-window__commit-graph-image"
-          src={imageSrc}
-          alt=""
-        />
-      ) : (
-        <UserRound size={13} aria-hidden="true" />
-      )}
-    </span>
-  )
 }
 
 type DisplayCommitRef =
@@ -89,77 +71,8 @@ function getBranchColorGroups(commits: GitCommitInfo[]): Map<string, number> {
 
   return new Map(
     Array.from(branchNames)
-      .sort()
       .map((name, index): [string, number] => [name, (index % 10) + 1]),
   )
-}
-
-function getCommitGraphPalettes(
-  commits: GitCommitInfo[],
-  branchColorGroups: Map<string, number>,
-): Map<string, { group: number; selected: boolean }> {
-  const commitsByHash = new Map(commits.map((commit) => [commit.hash, commit]))
-  const branchTips: Array<{
-    name: string
-    hash: string
-    local: boolean
-    selected: boolean
-  }> = []
-
-  for (const commit of commits) {
-    for (const ref of commit.branchTags) {
-      if (ref.kind === 'tag') {
-        continue
-      }
-
-      branchTips.push({
-        name: ref.name,
-        hash: commit.hash,
-        local: ref.kind === 'local',
-        selected: ref.kind === 'local' && ref.selected,
-      })
-    }
-  }
-
-  branchTips.sort(
-    (left, right) =>
-      Number(right.selected) - Number(left.selected) ||
-      Number(right.local) - Number(left.local) ||
-      left.name.localeCompare(right.name) ||
-      left.hash.localeCompare(right.hash),
-  )
-
-  const palettes = new Map<string, { group: number; selected: boolean }>()
-  for (const branch of branchTips) {
-    const group = branchColorGroups.get(branch.name)
-    if (group === undefined) {
-      throw new Error(`No hay una paleta asignada a la rama "${branch.name}".`)
-    }
-
-    const pending = [branch.hash]
-    while (pending.length > 0) {
-      const hash = pending.pop()
-      if (hash === undefined || palettes.has(hash)) {
-        continue
-      }
-
-      const commit = commitsByHash.get(hash)
-      if (!commit) {
-        continue
-      }
-
-      palettes.set(hash, { group, selected: branch.selected })
-      pending.push(...commit.parents)
-    }
-  }
-
-  for (const commit of commits) {
-    if (!palettes.has(commit.hash)) {
-      palettes.set(commit.hash, { group: 1, selected: false })
-    }
-  }
-
-  return palettes
 }
 
 function formatCommitDateTime(value: string): string {
@@ -332,6 +245,10 @@ function Proyecto({ folderPath }: ProyectoProps) {
   const [historyLoading, setHistoryLoading] = useState(true)
   const [localBranchesExpanded, setLocalBranchesExpanded] = useState(false)
   const [remoteBranchesExpanded, setRemoteBranchesExpanded] = useState(false)
+  const graphLayout = useMemo(
+    () => routeCommitGraph(commits),
+    [commits],
+  )
   const { localBranches, remoteBranches } = useMemo(() => {
     const localBranchesByName = new Map<string, boolean>()
     const remoteBranchesByName = new Set<string>()
@@ -359,10 +276,6 @@ function Proyecto({ folderPath }: ProyectoProps) {
   const branchColorGroups = useMemo(
     () => getBranchColorGroups(commits),
     [commits],
-  )
-  const graphColorGroups = useMemo(
-    () => getCommitGraphPalettes(commits, branchColorGroups),
-    [branchColorGroups, commits],
   )
 
   useEffect(() => {
@@ -513,7 +426,11 @@ function Proyecto({ folderPath }: ProyectoProps) {
                   <th className="project-window__commit-sha" scope="col">
                     SHA
                   </th>
-                  <th className="project-window__commit-graph-heading" scope="col">
+                  <th
+                    className="project-window__commit-graph-heading"
+                    scope="col"
+                    style={{ width: graphLayout.width }}
+                  >
                     Gráfico
                   </th>
                   <th className="project-window__commit-comment" scope="col">
@@ -546,11 +463,11 @@ function Proyecto({ folderPath }: ProyectoProps) {
                     </td>
                   </tr>
                 ) : (
-                  commits.map((commit) => {
-                    const graphPalette = graphColorGroups.get(commit.hash)
-                    if (!graphPalette) {
+                  commits.map((commit, index) => {
+                    const routedCommit = graphLayout.nodes[index]
+                    if (!routedCommit) {
                       throw new Error(
-                        `No hay una paleta asignada al commit "${commit.hash}".`,
+                        `No existe el enrutamiento del commit "${commit.hash}".`,
                       )
                     }
 
@@ -597,6 +514,17 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                     .filter(Boolean)
                                     .join(' ')}
                                   key={key}
+                                  style={
+                                    ref.kind === 'tag'
+                                      ? {
+                                          backgroundColor:
+                                            routedCommit.color.replace(
+                                              '-light)',
+                                              '-dark)',
+                                            ),
+                                        }
+                                      : undefined
+                                  }
                                   title={title}
                                 >
                                   {ref.kind === 'branch' && ref.selected ? (
@@ -629,31 +557,25 @@ function Proyecto({ folderPath }: ProyectoProps) {
                             })}
                           </div>
                         ) : null}
+                        <span className="project-window__branch-debug">
+                          debug: {routedCommit.assignedBranch}
+                        </span>
                       </td>
                       <td className="project-window__commit-sha">
                         <code title={commit.hash}>{commit.hash.slice(0, 7)}</code>
                       </td>
-                      <td
-                        className={[
-                          'project-window__commit-graph',
-                          `project-window__commit-graph--group-${graphPalette.group}`,
-                          graphPalette.selected
-                            ? 'project-window__commit-graph--selected'
-                            : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ')}
-                        aria-label={`Gráfico del commit ${commit.hash.slice(0, 7)}`}
-                      >
-                        <span
-                          className="project-window__commit-graph-track"
-                          aria-hidden="true"
+                      {index === 0 ? (
+                        <td
+                          className="project-window__commit-graph"
+                          rowSpan={commits.length}
+                          style={{
+                            width: graphLayout.width,
+                            minWidth: graphLayout.width,
+                          }}
                         >
-                          <span className="project-window__commit-graph-connector" />
-                          <span className="project-window__commit-graph-terminal" />
-                          <CommitGraphNode />
-                        </span>
-                      </td>
+                          <GitGraph layout={graphLayout} />
+                        </td>
+                      ) : null}
                       <td className="project-window__commit-comment">
                         {commit.comment}
                       </td>

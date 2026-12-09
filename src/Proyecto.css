@@ -158,6 +158,18 @@
   background: rgba(255, 255, 255, 0.04);
 }
 
+.project-window__commit-row {
+  height: 36px;
+}
+
+.project-window__commit-row > td {
+  height: 36px;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 .project-window__commit-refs {
   width: 200px;
   max-width: 200px;
@@ -172,144 +184,15 @@
   width: 400px;
 }
 
-.project-window__commit-graph--group-1 {
-  --project-window-graph-light: var(--color-graph-1-light);
-  --project-window-graph-normal: var(--color-graph-1);
-  --project-window-graph-dark: var(--color-graph-1-dark);
-}
-
-.project-window__commit-graph--group-2 {
-  --project-window-graph-light: var(--color-graph-2-light);
-  --project-window-graph-normal: var(--color-graph-2);
-  --project-window-graph-dark: var(--color-graph-2-dark);
-}
-
-.project-window__commit-graph--group-3 {
-  --project-window-graph-light: var(--color-graph-3-light);
-  --project-window-graph-normal: var(--color-graph-3);
-  --project-window-graph-dark: var(--color-graph-3-dark);
-}
-
-.project-window__commit-graph--group-4 {
-  --project-window-graph-light: var(--color-graph-4-light);
-  --project-window-graph-normal: var(--color-graph-4);
-  --project-window-graph-dark: var(--color-graph-4-dark);
-}
-
-.project-window__commit-graph--group-5 {
-  --project-window-graph-light: var(--color-graph-5-light);
-  --project-window-graph-normal: var(--color-graph-5);
-  --project-window-graph-dark: var(--color-graph-5-dark);
-}
-
-.project-window__commit-graph--group-6 {
-  --project-window-graph-light: var(--color-graph-6-light);
-  --project-window-graph-normal: var(--color-graph-6);
-  --project-window-graph-dark: var(--color-graph-6-dark);
-}
-
-.project-window__commit-graph--group-7 {
-  --project-window-graph-light: var(--color-graph-7-light);
-  --project-window-graph-normal: var(--color-graph-7);
-  --project-window-graph-dark: var(--color-graph-7-dark);
-}
-
-.project-window__commit-graph--group-8 {
-  --project-window-graph-light: var(--color-graph-8-light);
-  --project-window-graph-normal: var(--color-graph-8);
-  --project-window-graph-dark: var(--color-graph-8-dark);
-}
-
-.project-window__commit-graph--group-9 {
-  --project-window-graph-light: var(--color-graph-9-light);
-  --project-window-graph-normal: var(--color-graph-9);
-  --project-window-graph-dark: var(--color-graph-9-dark);
-}
-
-.project-window__commit-graph--group-10 {
-  --project-window-graph-light: var(--color-graph-10-light);
-  --project-window-graph-normal: var(--color-graph-10);
-  --project-window-graph-dark: var(--color-graph-10-dark);
-}
-
-.project-window__commit-graph--selected {
-  --project-window-graph-light: var(--project-window-graph-normal);
-}
-
 .project-window__commit-graph {
-  padding: 0 10px !important;
-  background-image: linear-gradient(
-    var(--project-window-graph-light),
-    var(--project-window-graph-light)
-  );
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 2px 100%;
+  padding: 0 !important;
+  vertical-align: top !important;
+  overflow: visible !important;
 }
 
-.project-window__commit-row:first-child .project-window__commit-graph {
-  background-position: center bottom;
-  background-size: 2px 50%;
-}
-
-.project-window__commit-row:last-child .project-window__commit-graph {
-  background-position: center top;
-  background-size: 2px 50%;
-}
-
-.project-window__commit-row:only-child .project-window__commit-graph {
-  background-image: none;
-}
-
-.project-window__commit-graph-track {
-  position: relative;
+.project-window__commit-graph-svg {
   display: block;
-  width: 100%;
-  height: 24px;
-}
-
-.project-window__commit-graph-connector {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 50%;
-  background: var(--project-window-graph-dark);
-}
-
-.project-window__commit-graph-terminal {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  right: 0;
-  width: 2px;
-  height: 24px;
-  background: var(--project-window-graph-light);
-}
-
-.project-window__commit-graph-node {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 50%;
-  display: inline-flex;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--project-window-graph-light);
-  border-radius: 50%;
-  background: var(--color-dark);
-  color: var(--project-window-graph-light);
-  transform: translate(-50%, -50%);
-}
-
-.project-window__commit-graph-image {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
+  overflow: visible;
 }
 
 .project-window__commit-comment {
@@ -322,8 +205,18 @@
 
 .project-window__ref-list {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.project-window__branch-debug {
+  display: block;
+  margin-top: 1px;
+  color: #8f949e;
+  font-size: 9px;
+  line-height: 11px;
 }
 
 .project-window__ref {
@@ -342,80 +235,40 @@
   background-color: var(--color-graph-1-dark);
 }
 
-.project-window__ref--graph-1.project-window__ref--selected {
-  background-color: var(--color-graph-1);
-}
-
 .project-window__ref--graph-2 {
   background-color: var(--color-graph-2-dark);
-}
-
-.project-window__ref--graph-2.project-window__ref--selected {
-  background-color: var(--color-graph-2);
 }
 
 .project-window__ref--graph-3 {
   background-color: var(--color-graph-3-dark);
 }
 
-.project-window__ref--graph-3.project-window__ref--selected {
-  background-color: var(--color-graph-3);
-}
-
 .project-window__ref--graph-4 {
   background-color: var(--color-graph-4-dark);
-}
-
-.project-window__ref--graph-4.project-window__ref--selected {
-  background-color: var(--color-graph-4);
 }
 
 .project-window__ref--graph-5 {
   background-color: var(--color-graph-5-dark);
 }
 
-.project-window__ref--graph-5.project-window__ref--selected {
-  background-color: var(--color-graph-5);
-}
-
 .project-window__ref--graph-6 {
   background-color: var(--color-graph-6-dark);
-}
-
-.project-window__ref--graph-6.project-window__ref--selected {
-  background-color: var(--color-graph-6);
 }
 
 .project-window__ref--graph-7 {
   background-color: var(--color-graph-7-dark);
 }
 
-.project-window__ref--graph-7.project-window__ref--selected {
-  background-color: var(--color-graph-7);
-}
-
 .project-window__ref--graph-8 {
   background-color: var(--color-graph-8-dark);
-}
-
-.project-window__ref--graph-8.project-window__ref--selected {
-  background-color: var(--color-graph-8);
 }
 
 .project-window__ref--graph-9 {
   background-color: var(--color-graph-9-dark);
 }
 
-.project-window__ref--graph-9.project-window__ref--selected {
-  background-color: var(--color-graph-9);
-}
-
 .project-window__ref--graph-10 {
   background-color: var(--color-graph-10-dark);
-}
-
-.project-window__ref--graph-10.project-window__ref--selected {
-  background-color: var(--color-graph-10);
 }
 
 .project-window__ref-icons {

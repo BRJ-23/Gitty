@@ -26,6 +26,7 @@ interface GitCommitInfo {
   hash: string
   parents: string[]
   branchTags: GitReference[]
+  decorations?: string
   comment: string
   author: string
   date: string

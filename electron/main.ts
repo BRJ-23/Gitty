@@ -39,8 +39,10 @@ ipcMain.handle(
           'log',
           '--branches',
           '--remotes',
+          '--tags',
+          '--date-order',
           '-z',
-          '--format=%H%x00%P%x00%s%x00%an%x00%aI',
+          '--format=%H%x00%P%x00%D%x00%s%x00%an%x00%aI',
         ],
         commandOptions,
       ),
@@ -100,10 +102,10 @@ ipcMain.handle(
 
     const fields = historyResult.stdout.split('\0')
     const commits: GitCommitInfo[] = []
-    for (let index = 0; index + 4 < fields.length; index += 5) {
-      const [hash, parentHashes, comment, author, date] = fields.slice(
+    for (let index = 0; index + 5 < fields.length; index += 6) {
+      const [hash, parentHashes, decorations, comment, author, date] = fields.slice(
         index,
-        index + 5,
+        index + 6,
       )
       if (!hash || !date) {
         continue
@@ -113,6 +115,7 @@ ipcMain.handle(
         hash,
         parents: parentHashes ? parentHashes.split(' ') : [],
         branchTags: refsByCommit.get(hash) ?? [],
+        decorations: decorations ?? '',
         comment,
         author,
         date,
