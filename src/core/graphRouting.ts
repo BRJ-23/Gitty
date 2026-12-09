@@ -96,29 +96,28 @@ function getPrimaryBranch(
     ),
   )
   if (originHeadTip) {
+    const name =
+      getOriginHeadTarget(originHeadTip) ??
+      getBranchRefName(originHeadTip.branchTags) ??
+      'main'
+    const tip =
+      commits.find((commit) =>
+        commit.branchTags.some(
+          (ref) => ref.kind !== 'tag' && ref.name === name,
+        ),
+      ) ?? originHeadTip
     return {
-      tip: originHeadTip,
-      name:
-        getOriginHeadTarget(originHeadTip) ??
-        getBranchRefName(originHeadTip.branchTags) ??
-        'main',
+      tip,
+      name,
     }
   }
 
   for (const name of ['main', 'master']) {
-    const tip =
-      commits.find((commit) =>
-        commit.branchTags.some(
-          (ref) =>
-            ref.kind === 'local' &&
-            ref.name.toLowerCase() === name,
-        ),
-      ) ??
-      commits.find((commit) =>
-        commit.branchTags.some(
-          (ref) => ref.kind === 'remote' && ref.name.toLowerCase() === name,
-        ),
-      )
+    const tip = commits.find((commit) =>
+      commit.branchTags.some(
+        (ref) => ref.kind !== 'tag' && ref.name.toLowerCase() === name,
+      ),
+    )
     if (tip) {
       return { tip, name }
     }
@@ -134,12 +133,18 @@ function getPrimaryBranch(
       .find((decoration) => /^HEAD\s*->\s*.+$/i.test(decoration))
       ?.replace(/^HEAD\s*->\s*/i, '')
       .replace(/^origin\//i, '')
-    const matchingRef = headDecorationTip.branchTags.find(
-      (ref) => ref.kind !== 'tag' && ref.name === headTarget,
-    )
+    const name =
+      headTarget ?? getBranchRefName(headDecorationTip.branchTags)
+    const tip = name
+      ? commits.find((commit) =>
+          commit.branchTags.some(
+            (ref) => ref.kind !== 'tag' && ref.name === name,
+          ),
+        ) ?? headDecorationTip
+      : headDecorationTip
     return {
-      tip: headDecorationTip,
-      name: matchingRef ? getBranchRefName([matchingRef]) ?? 'HEAD' : 'HEAD',
+      tip,
+      name: name ?? 'HEAD',
     }
   }
 
