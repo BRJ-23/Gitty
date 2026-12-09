@@ -557,9 +557,6 @@ function Proyecto({ folderPath }: ProyectoProps) {
                             })}
                           </div>
                         ) : null}
-                        <span className="project-window__branch-debug">
-                          debug: {routedCommit.assignedBranch}
-                        </span>
                       </td>
                       <td className="project-window__commit-sha">
                         <code title={commit.hash}>{commit.hash.slice(0, 7)}</code>

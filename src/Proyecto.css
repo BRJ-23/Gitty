@@ -211,13 +211,6 @@
   overflow-y: hidden;
 }
 
-.project-window__branch-debug {
-  display: block;
-  margin-top: 1px;
-  color: #8f949e;
-  font-size: 9px;
-  line-height: 11px;
-}
 
 .project-window__ref {
   display: inline-flex;
