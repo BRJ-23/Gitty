@@ -9,10 +9,11 @@ import { spawn, type IPty } from 'node-pty'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const execFileAsync = promisify(execFile)
-const terminalSessions = new Map<
-  string,
-  { process: IPty; webContents: WebContents }
->()
+type TerminalSession = {
+  process: IPty
+  webContentsId: number
+}
+const terminalSessions = new Map<string, TerminalSession>()
 
 ipcMain.handle(
   'git:getHistory',
@@ -259,13 +260,13 @@ function getTerminalDimensions(
 function getOwnedTerminal(
   sender: WebContents,
   terminalId: unknown,
-): { process: IPty; webContents: WebContents } {
+): TerminalSession {
   if (typeof terminalId !== 'string') {
     throw new TypeError('El identificador de terminal no es válido.')
   }
 
   const session = terminalSessions.get(terminalId)
-  if (!session || session.webContents.id !== sender.id) {
+  if (!session || session.webContentsId !== sender.id) {
     throw new Error('La terminal solicitada no existe.')
   }
 
@@ -274,7 +275,7 @@ function getOwnedTerminal(
 
 function closeTerminalsForWindow(senderId: number): void {
   for (const [terminalId, session] of terminalSessions) {
-    if (session.webContents.id === senderId) {
+    if (session.webContentsId === senderId) {
       terminalSessions.delete(terminalId)
       session.process.kill()
     }
@@ -307,7 +308,10 @@ ipcMain.handle(
       env: { ...process.env, TERM: 'xterm-256color' },
     })
 
-    terminalSessions.set(id, { process: terminalProcess, webContents: event.sender })
+    terminalSessions.set(id, {
+      process: terminalProcess,
+      webContentsId: event.sender.id,
+    })
     terminalProcess.onData((data) => {
       if (!event.sender.isDestroyed()) {
         event.sender.send('terminal:data', id, data)
@@ -350,7 +354,7 @@ ipcMain.handle('terminal:close', (event, terminalId: unknown) => {
   if (!session) {
     return
   }
-  if (session.webContents.id !== event.sender.id) {
+  if (session.webContentsId !== event.sender.id) {
     throw new Error('La terminal solicitada no existe.')
   }
 
@@ -394,13 +398,25 @@ function createWindow() {
     },
   })
   const currentWindow = win
+  const webContentsId = currentWindow.webContents.id
   currentWindow.on('closed', () => {
-    closeTerminalsForWindow(currentWindow.webContents.id)
+    closeTerminalsForWindow(webContentsId)
+    if (win === currentWindow) {
+      win = null
+    }
   })
 
   // Test active push message to Renderer-process.
-  win.webContents.on('did-finish-load', () => {
-    win?.webContents.send('main-process-message', (new Date).toLocaleString())
+  currentWindow.webContents.on('did-finish-load', () => {
+    if (
+      !currentWindow.isDestroyed() &&
+      !currentWindow.webContents.isDestroyed()
+    ) {
+      currentWindow.webContents.send(
+        'main-process-message',
+        new Date().toLocaleString(),
+      )
+    }
   })
 
   if (VITE_DEV_SERVER_URL) {
