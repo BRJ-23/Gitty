@@ -244,6 +244,9 @@ function Proyecto({ folderPath }: ProyectoProps) {
   const [selectedCommitHash, setSelectedCommitHash] = useState<string | null>(
     null,
   )
+  const [hoveredCommitHash, setHoveredCommitHash] = useState<string | null>(
+    null,
+  )
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [historyLoading, setHistoryLoading] = useState(true)
   const [localBranchesExpanded, setLocalBranchesExpanded] = useState(false)
@@ -280,6 +283,25 @@ function Proyecto({ folderPath }: ProyectoProps) {
     () => getBranchColorGroups(commits),
     [commits],
   )
+  const getGraphCommitHashAt = (
+    cell: HTMLTableCellElement,
+    clientY: number,
+  ): string | null => {
+    const bounds = cell.getBoundingClientRect()
+    if (commits.length === 0 || bounds.height === 0) {
+      return null
+    }
+
+    const relativeY = Math.max(
+      0,
+      Math.min(1, (clientY - bounds.top) / bounds.height),
+    )
+    const rowIndex = Math.min(
+      commits.length - 1,
+      Math.floor(relativeY * commits.length),
+    )
+    return commits[rowIndex]?.hash ?? null
+  }
 
   useEffect(() => {
     let active = true
@@ -477,8 +499,29 @@ function Proyecto({ folderPath }: ProyectoProps) {
                     return (
                     <tr
                       aria-selected={selectedCommitHash === commit.hash}
-                      className={`project-window__commit-row${selectedCommitHash === commit.hash ? ' project-window__commit-row--selected' : ''}`}
+                      className={[
+                        'project-window__commit-row',
+                        selectedCommitHash === commit.hash
+                          ? 'project-window__commit-row--selected'
+                          : '',
+                        hoveredCommitHash === commit.hash
+                          ? 'project-window__commit-row--hovered'
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
                       key={commit.hash}
+                      onPointerEnter={() => setHoveredCommitHash(commit.hash)}
+                      onPointerLeave={() => setHoveredCommitHash(null)}
+                      onPointerMove={(event) => {
+                        const target = event.target
+                        if (
+                          !(target instanceof Element) ||
+                          !target.closest('.project-window__commit-graph')
+                        ) {
+                          setHoveredCommitHash(commit.hash)
+                        }
+                      }}
                       onClick={() => setSelectedCommitHash(commit.hash)}
                     >
                       <td className="project-window__commit-refs">
@@ -577,8 +620,39 @@ function Proyecto({ folderPath }: ProyectoProps) {
                             width: graphLayout.width,
                             minWidth: graphLayout.width,
                           }}
+                          onPointerEnter={(event) => {
+                            const hash = getGraphCommitHashAt(
+                              event.currentTarget,
+                              event.clientY,
+                            )
+                            if (hash) {
+                              setHoveredCommitHash(hash)
+                            }
+                          }}
+                          onPointerMove={(event) => {
+                            const hash = getGraphCommitHashAt(
+                              event.currentTarget,
+                              event.clientY,
+                            )
+                            if (hash) {
+                              setHoveredCommitHash(hash)
+                            }
+                          }}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            const hash = getGraphCommitHashAt(
+                              event.currentTarget,
+                              event.clientY,
+                            )
+                            if (hash) {
+                              setSelectedCommitHash(hash)
+                            }
+                          }}
                         >
-                          <GitGraph layout={graphLayout} />
+                          <GitGraph
+                            layout={graphLayout}
+                            selectedCommitHash={selectedCommitHash}
+                          />
                         </td>
                       ) : null}
                       <td className="project-window__commit-comment">

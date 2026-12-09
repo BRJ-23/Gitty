@@ -2,6 +2,7 @@ import type { CommitGraphLayout } from '../core/graphRouting'
 
 type GitGraphProps = {
   layout: CommitGraphLayout
+  selectedCommitHash: string | null
 }
 
 function getCommitCircleRadius(
@@ -22,7 +23,14 @@ function getDarkGraphColor(color: string): string {
   return color.replace('-light)', '-dark)')
 }
 
-export default function GitGraph({ layout }: GitGraphProps) {
+function getBaseGraphColor(color: string): string {
+  return color.replace('-light)', ')')
+}
+
+export default function GitGraph({
+  layout,
+  selectedCommitHash,
+}: GitGraphProps) {
   const rightLineX = layout.width - 2
 
   return (
@@ -44,7 +52,11 @@ export default function GitGraph({ layout }: GitGraphProps) {
             y={node.y - radius}
             width={rightLineX - node.x}
             height={radius * 2}
-            fill={getDarkGraphColor(node.color)}
+            fill={
+              node.hash === selectedCommitHash
+                ? getBaseGraphColor(node.color)
+                : getDarkGraphColor(node.color)
+            }
           />
         )
       })}

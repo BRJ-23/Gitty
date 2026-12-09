@@ -154,15 +154,11 @@
   vertical-align: middle;
 }
 
-.project-window__commit-row:hover {
+.project-window__commit-row--hovered {
   background: var(--color-cursor);
 }
 
 .project-window__commit-row--selected {
-  background: var(--color-selected);
-}
-
-.project-window__commit-row--selected:hover {
   background: var(--color-selected);
 }
 
