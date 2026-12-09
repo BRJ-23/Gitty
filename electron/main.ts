@@ -126,6 +126,61 @@ ipcMain.handle(
   },
 )
 
+ipcMain.handle(
+  'git:getCommitFiles',
+  async (
+    _event,
+    repositoryPath: unknown,
+    commitHash: unknown,
+  ): Promise<string[]> => {
+    if (
+      typeof repositoryPath !== 'string' ||
+      repositoryPath.trim().length === 0
+    ) {
+      throw new TypeError('La ruta del repositorio no es válida.')
+    }
+    if (
+      typeof commitHash !== 'string' ||
+      !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(commitHash)
+    ) {
+      throw new TypeError('El SHA del commit no es válido.')
+    }
+
+    const directory = await stat(repositoryPath)
+    if (!directory.isDirectory()) {
+      throw new TypeError('La ruta del repositorio no es una carpeta.')
+    }
+
+    const commandOptions = {
+      cwd: repositoryPath,
+      encoding: 'utf8' as const,
+      maxBuffer: 64 * 1024 * 1024,
+      windowsHide: true,
+    }
+    const { stdout: repositoryRoot } = await execFileAsync(
+      'git',
+      ['rev-parse', '--show-toplevel'],
+      commandOptions,
+    )
+    const { stdout } = await execFileAsync(
+      'git',
+      [
+        'diff-tree',
+        '--root',
+        '-m',
+        '--no-commit-id',
+        '--name-only',
+        '-r',
+        '-z',
+        commitHash,
+      ],
+      { ...commandOptions, cwd: repositoryRoot.trim() },
+    )
+
+    return Array.from(new Set(stdout.split('\0').filter(Boolean)))
+  },
+)
+
 function getTerminalDimensions(
   cols: unknown,
   rows: unknown,

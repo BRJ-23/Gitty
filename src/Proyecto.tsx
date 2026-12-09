@@ -290,8 +290,15 @@ function Proyecto({ folderPath }: ProyectoProps) {
   )
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [historyLoading, setHistoryLoading] = useState(true)
+  const [modifiedFiles, setModifiedFiles] = useState<string[]>([])
+  const [modifiedFilesError, setModifiedFilesError] = useState<string | null>(
+    null,
+  )
+  const [modifiedFilesLoading, setModifiedFilesLoading] = useState(false)
   const [localBranchesExpanded, setLocalBranchesExpanded] = useState(false)
   const [remoteBranchesExpanded, setRemoteBranchesExpanded] = useState(false)
+  const selectedCommit =
+    commits.find((commit) => commit.hash === selectedCommitHash) ?? null
   const graphLayout = useMemo(
     () => routeCommitGraph(commits),
     [commits],
@@ -350,6 +357,9 @@ function Proyecto({ folderPath }: ProyectoProps) {
 
   useEffect(() => {
     let active = true
+    setSelectedCommitHash(null)
+    setHoveredCommitHash(null)
+    setCommits([])
     setHistoryLoading(true)
     setHistoryError(null)
 
@@ -380,6 +390,47 @@ function Proyecto({ folderPath }: ProyectoProps) {
       active = false
     }
   }, [folderPath])
+
+  useEffect(() => {
+    let active = true
+    if (!selectedCommitHash) {
+      setModifiedFiles([])
+      setModifiedFilesError(null)
+      setModifiedFilesLoading(false)
+      return
+    }
+
+    setModifiedFiles([])
+    setModifiedFilesError(null)
+    setModifiedFilesLoading(true)
+
+    void window.ipcRenderer
+      .getCommitFiles(folderPath, selectedCommitHash)
+      .then((files) => {
+        if (active) {
+          setModifiedFiles(files)
+        }
+      })
+      .catch((error: unknown) => {
+        console.error('No se pudieron cargar los archivos del commit.', error)
+        if (active) {
+          setModifiedFilesError(
+            error instanceof Error
+              ? error.message
+              : 'No se pudieron cargar los archivos del commit.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setModifiedFilesLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [folderPath, selectedCommitHash])
 
   return (
     <div className="project-window">
@@ -597,9 +648,6 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                 ref.kind === 'branch'
                                   ? branchColorGroups.get(ref.name)
                                   : undefined
-                              const isHighlightedBranch =
-                                ref.kind === 'branch' &&
-                                isCommitHighlighted
                               if (
                                 ref.kind === 'branch' &&
                                 colorGroup === undefined
@@ -643,7 +691,7 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                         }
                                       : colorGroup !== undefined
                                         ? {
-                                            backgroundColor: `var(--color-graph-${colorGroup}${isHighlightedBranch ? '-dark' : ''})`,
+                                            backgroundColor: `var(--color-graph-${colorGroup})`,
                                           }
                                         : undefined
                                   }
@@ -802,9 +850,63 @@ function Proyecto({ folderPath }: ProyectoProps) {
           aria-label="Información del elemento seleccionado"
         >
           <h2 className="project-window__panel-title">Detalles</h2>
-          <p className="project-window__empty-message">
-            Selecciona un elemento para ver su información.
-          </p>
+          {selectedCommit ? (
+            <div className="project-window__details-content">
+              <dl className="project-window__details-list">
+                <div className="project-window__details-item">
+                  <dt className="project-window__details-label">Commit</dt>
+                  <dd className="project-window__details-value">
+                    <code>{selectedCommit.hash}</code>
+                  </dd>
+                </div>
+                <div className="project-window__details-item">
+                  <dt className="project-window__details-label">Comentario</dt>
+                  <dd className="project-window__details-value">
+                    {selectedCommit.comment}
+                  </dd>
+                </div>
+                <div className="project-window__details-item">
+                  <dt className="project-window__details-label">Author</dt>
+                  <dd className="project-window__details-value">
+                    {selectedCommit.author}
+                    <small className="project-window__details-date">
+                      {formatCommitDateTime(selectedCommit.date)}
+                    </small>
+                  </dd>
+                </div>
+                <div className="project-window__details-item">
+                  <dt className="project-window__details-label">Modificado</dt>
+                  <dd className="project-window__details-value">
+                    {modifiedFilesLoading ? (
+                      <p className="project-window__details-message">
+                        Cargando archivos…
+                      </p>
+                    ) : modifiedFilesError ? (
+                      <p className="project-window__details-message project-window__details-message--error">
+                        {modifiedFilesError}
+                      </p>
+                    ) : modifiedFiles.length > 0 ? (
+                      <ul className="project-window__file-list">
+                        {modifiedFiles.map((file) => (
+                          <li key={file}>
+                            <code>{file}</code>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="project-window__details-message">
+                        No hay archivos modificados.
+                      </p>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          ) : (
+            <p className="project-window__empty-message">
+              Selecciona un elemento para ver su información.
+            </p>
+          )}
         </aside>
       </div>
     </div>

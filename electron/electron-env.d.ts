@@ -41,6 +41,10 @@ interface Window {
   ipcRenderer: import('electron').IpcRenderer & {
     selectFolder: () => Promise<string | null>
     getGitHistory: (repositoryPath: string) => Promise<GitCommitInfo[]>
+    getCommitFiles: (
+      repositoryPath: string,
+      commitHash: string,
+    ) => Promise<string[]>
   }
   projectTerminal: {
     start: (cwd: string, cols: number, rows: number) => Promise<string>

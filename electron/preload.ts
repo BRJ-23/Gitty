@@ -29,6 +29,9 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
   getGitHistory(repositoryPath: string): Promise<GitCommitInfo[]> {
     return ipcRenderer.invoke('git:getHistory', repositoryPath)
   },
+  getCommitFiles(repositoryPath: string, commitHash: string): Promise<string[]> {
+    return ipcRenderer.invoke('git:getCommitFiles', repositoryPath, commitHash)
+  },
   // You can expose other APTs you need here.
   // ...
 })
