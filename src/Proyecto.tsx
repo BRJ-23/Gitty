@@ -71,8 +71,49 @@ function getBranchColorGroups(commits: GitCommitInfo[]): Map<string, number> {
 
   return new Map(
     Array.from(branchNames)
-      .map((name, index): [string, number] => [name, (index % 10) + 1]),
+      .map((name, index): [string, number] => [name, (index % 9) + 1]),
   )
+}
+
+function getBranchDisplayRefs(
+  commits: GitCommitInfo[],
+): Map<string, Extract<DisplayCommitRef, { kind: 'branch' }>> {
+  const branches = new Map<
+    string,
+    Extract<DisplayCommitRef, { kind: 'branch' }>
+  >()
+
+  for (const commit of commits) {
+    for (const ref of commit.branchTags) {
+      if (ref.kind === 'tag') {
+        continue
+      }
+
+      let branch = branches.get(ref.name)
+      if (!branch) {
+        branch = {
+          kind: 'branch',
+          name: ref.name,
+          local: false,
+          selected: false,
+          remotes: [],
+        }
+        branches.set(ref.name, branch)
+      }
+
+      if (ref.kind === 'local') {
+        branch.local = true
+        branch.selected = branch.selected || ref.selected
+      } else {
+        const remote = `${ref.remote}/${ref.name}`
+        if (!branch.remotes.includes(remote)) {
+          branch.remotes.push(remote)
+        }
+      }
+    }
+  }
+
+  return branches
 }
 
 function formatCommitDateTime(value: string): string {
@@ -281,6 +322,10 @@ function Proyecto({ folderPath }: ProyectoProps) {
   }, [commits])
   const branchColorGroups = useMemo(
     () => getBranchColorGroups(commits),
+    [commits],
+  )
+  const branchDisplayRefs = useMemo(
+    () => getBranchDisplayRefs(commits),
     [commits],
   )
   const getGraphCommitHashAt = (
@@ -495,16 +540,35 @@ function Proyecto({ folderPath }: ProyectoProps) {
                         `No existe el enrutamiento del commit "${commit.hash}".`,
                       )
                     }
+                    const isCommitSelected =
+                      selectedCommitHash === commit.hash
+                    const isCommitHovered = hoveredCommitHash === commit.hash
+                    const isCommitHighlighted =
+                      isCommitSelected || isCommitHovered
+                    const fallbackBranch = branchDisplayRefs.get(
+                      routedCommit.assignedBranch,
+                    )
+                    const fallbackBranchColorGroup = branchColorGroups.get(
+                      routedCommit.assignedBranch,
+                    )
+                    const fallbackBranchTitle = fallbackBranch
+                      ? [
+                          ...fallbackBranch.remotes,
+                          ...(fallbackBranch.local
+                            ? [`${fallbackBranch.name}(local)`]
+                            : []),
+                        ].join('\n')
+                      : routedCommit.assignedBranch
 
                     return (
                     <tr
-                      aria-selected={selectedCommitHash === commit.hash}
+                      aria-selected={isCommitSelected}
                       className={[
                         'project-window__commit-row',
-                        selectedCommitHash === commit.hash
+                        isCommitSelected
                           ? 'project-window__commit-row--selected'
                           : '',
-                        hoveredCommitHash === commit.hash
+                        isCommitHovered
                           ? 'project-window__commit-row--hovered'
                           : '',
                       ]
@@ -533,6 +597,9 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                 ref.kind === 'branch'
                                   ? branchColorGroups.get(ref.name)
                                   : undefined
+                              const isHighlightedBranch =
+                                ref.kind === 'branch' &&
+                                isCommitHighlighted
                               if (
                                 ref.kind === 'branch' &&
                                 colorGroup === undefined
@@ -574,7 +641,11 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                               '-dark)',
                                             ),
                                         }
-                                      : undefined
+                                      : colorGroup !== undefined
+                                        ? {
+                                            backgroundColor: `var(--color-graph-${colorGroup}${isHighlightedBranch ? '-dark' : ''})`,
+                                          }
+                                        : undefined
                                   }
                                   title={title}
                                 >
@@ -606,6 +677,58 @@ function Proyecto({ folderPath }: ProyectoProps) {
                                 </span>
                               )
                             })}
+                          </div>
+                        ) : isCommitHighlighted ? (
+                          <div className="project-window__ref-list">
+                            <span
+                              className={[
+                                'project-window__ref',
+                                fallbackBranchColorGroup !== undefined
+                                  ? `project-window__ref--graph-${fallbackBranchColorGroup}`
+                                  : '',
+                                fallbackBranch?.selected
+                                  ? 'project-window__ref--selected'
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' ')}
+                              style={{
+                                backgroundColor:
+                                  fallbackBranchColorGroup !== undefined
+                                    ? `var(--color-graph-${fallbackBranchColorGroup}-dark)`
+                                    : routedCommit.color.replace(
+                                        '-light)',
+                                        '-dark)',
+                                      ),
+                              }}
+                              title={fallbackBranchTitle}
+                            >
+                              {fallbackBranch?.selected ? (
+                                <Check
+                                  className="project-window__ref-selected"
+                                  size={12}
+                                  aria-hidden="true"
+                                />
+                              ) : null}
+                              <span className="project-window__ref-name">
+                                {routedCommit.assignedBranch}
+                              </span>
+                              {fallbackBranch ? (
+                                <span className="project-window__ref-icons">
+                                  {fallbackBranch.local ? (
+                                    <Laptop size={12} aria-hidden="true" />
+                                  ) : null}
+                                  {fallbackBranch.remotes.length > 0 ? (
+                                    <img
+                                      className="project-window__ref-icon"
+                                      src={githubIcon}
+                                      alt=""
+                                      aria-hidden="true"
+                                    />
+                                  ) : null}
+                                </span>
+                              ) : null}
+                            </span>
                           </div>
                         ) : null}
                       </td>

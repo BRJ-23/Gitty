@@ -1,7 +1,7 @@
 const LANE_WIDTH = 24
 const ROW_HEIGHT = 36
 const GRAPH_PADDING = 12
-const GRAPH_COLOR_COUNT = 10
+const GRAPH_COLOR_COUNT = 9
 
 function getGraphColor(index: number): string {
   const colorIndex = (index % GRAPH_COLOR_COUNT) + 1

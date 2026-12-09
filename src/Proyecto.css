@@ -266,10 +266,6 @@
   background-color: var(--color-graph-9-dark);
 }
 
-.project-window__ref--graph-10 {
-  background-color: var(--color-graph-10-dark);
-}
-
 .project-window__ref-icons {
   display: inline-flex;
   align-items: center;
