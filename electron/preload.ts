@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('ipcRenderer', {
 
     throw new TypeError('La respuesta del selector de carpetas no es válida.')
   },
-  getGitHistory(repositoryPath: string): Promise<GitCommitInfo[]> {
+  getGitHistory(repositoryPath: string): Promise<GitHistorySnapshot> {
     return ipcRenderer.invoke('git:getHistory', repositoryPath)
   },
   getCommitFiles(repositoryPath: string, commitHash: string): Promise<string[]> {

@@ -335,15 +335,184 @@
 }
 
 .project-window__details {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
   width: 375px;
   border-left: 1px solid #41454d;
 }
 
 .project-window__details-content {
+  display: flex;
   min-height: 0;
   flex: 1;
+  flex-direction: column;
   overflow: auto;
   padding: 14px 16px;
+}
+
+.project-window__details-content--working-tree {
+  gap: 8px;
+}
+
+.project-window__working-tree-section {
+  min-height: 110px;
+  flex: 1 1 0;
+  overflow: auto;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.project-window__working-tree-heading,
+.project-window__working-tree-toggle,
+.project-window__working-tree-file,
+.project-window__working-tree-commit-title {
+  display: flex;
+  align-items: center;
+}
+
+.project-window__working-tree-heading,
+.project-window__working-tree-file {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 3px;
+}
+
+.project-window__working-tree-heading:hover,
+.project-window__working-tree-file:hover {
+  background: #3a3e47;
+}
+
+.project-window__working-tree-toggle {
+  min-width: 0;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #f2f3f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.project-window__working-tree-chevron {
+  flex: 0 0 auto;
+  transition: transform 120ms ease;
+}
+
+.project-window__working-tree-chevron--collapsed {
+  transform: rotate(-90deg);
+}
+
+.project-window__working-tree-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.project-window__working-tree-heading:hover .project-window__working-tree-actions,
+.project-window__working-tree-heading:focus-within
+  .project-window__working-tree-actions,
+.project-window__working-tree-file:hover .project-window__working-tree-actions,
+.project-window__working-tree-file:focus-within
+  .project-window__working-tree-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.project-window__working-tree-action {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #aeb3be;
+  cursor: pointer;
+}
+
+.project-window__working-tree-action:hover {
+  color: #fff;
+}
+
+.project-window__working-tree-files {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-window__working-tree-file {
+  min-width: 0;
+  color: #c1c4cb;
+  font-size: 11px;
+}
+
+.project-window__working-tree-file code {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.project-window__working-tree-empty {
+  padding: 2px 0;
+  color: #8f949e;
+  font-size: 11px;
+}
+
+.project-window__working-tree-commit {
+  display: grid;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.project-window__working-tree-commit-title {
+  justify-content: space-between;
+  margin: 0;
+  font-size: 12px;
+}
+
+.project-window__commit-message {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  padding: 8px;
+  border: 1px solid #525866;
+  border-radius: 4px;
+  background: var(--color-dark);
+  color: #f2f3f5;
+  font: inherit;
+  font-size: 12px;
+}
+
+.project-window__commit-button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #5cb85c;
+  border-radius: 4px;
+  color: #f2f3f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+
+.project-window__commit-button--ready {
+  background: #314739;
+}
+
+.project-window__commit-button--not-ready {
+  background: #2c3835;
 }
 
 .project-window__details-list {

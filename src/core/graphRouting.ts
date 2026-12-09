@@ -11,7 +11,7 @@ function getGraphColor(index: number): string {
 type CommitSource = Pick<
   GitCommitInfo,
   'hash' | 'parents' | 'branchTags' | 'decorations' | 'comment'
->
+> & { isWorkingTree?: boolean }
 type GraphPoint = { x: number; y: number }
 type GraphEdge = {
   from: GraphPoint
@@ -29,6 +29,7 @@ export type RoutedCommit = {
   assignedBranch: string
   refs: GitReference[]
   isMerge: boolean
+  isWorkingTree: boolean
   edges: GraphEdge[]
 }
 
@@ -287,6 +288,7 @@ export function routeCommitGraph(
       assignedBranch,
       refs: commit.branchTags,
       isMerge: commit.parents.length > 1,
+      isWorkingTree: commit.isWorkingTree ?? false,
       edges: [],
     }
     nodes.push(node)

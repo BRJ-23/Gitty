@@ -32,6 +32,19 @@ interface GitCommitInfo {
   date: string
 }
 
+interface GitWorkingTreeInfo {
+  hasChanges: boolean
+  headHash: string | null
+  branchName: string | null
+  stagedFiles: string[]
+  unstagedFiles: string[]
+}
+
+interface GitHistorySnapshot {
+  commits: GitCommitInfo[]
+  workingTree: GitWorkingTreeInfo
+}
+
 type GitReference =
   | { name: string; kind: 'local'; selected: boolean }
   | { name: string; kind: 'tag' }
@@ -40,7 +53,7 @@ type GitReference =
 interface Window {
   ipcRenderer: import('electron').IpcRenderer & {
     selectFolder: () => Promise<string | null>
-    getGitHistory: (repositoryPath: string) => Promise<GitCommitInfo[]>
+    getGitHistory: (repositoryPath: string) => Promise<GitHistorySnapshot>
     getCommitFiles: (
       repositoryPath: string,
       commitHash: string,

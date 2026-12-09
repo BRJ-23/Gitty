@@ -16,7 +16,7 @@ const terminalSessions = new Map<
 
 ipcMain.handle(
   'git:getHistory',
-  async (_event, repositoryPath: unknown): Promise<GitCommitInfo[]> => {
+  async (_event, repositoryPath: unknown): Promise<GitHistorySnapshot> => {
     if (typeof repositoryPath !== 'string' || repositoryPath.trim().length === 0) {
       throw new TypeError('La ruta del repositorio no es válida.')
     }
@@ -32,32 +32,39 @@ ipcMain.handle(
       maxBuffer: 64 * 1024 * 1024,
       windowsHide: true,
     }
-    const [historyResult, refsResult] = await Promise.all([
-      execFileAsync(
-        'git',
-        [
-          'log',
-          '--branches',
-          '--remotes',
-          '--tags',
-          '--date-order',
-          '-z',
-          '--format=%H%x00%P%x00%D%x00%s%x00%an%x00%aI',
-        ],
-        commandOptions,
-      ),
-      execFileAsync(
-        'git',
-        [
-          'for-each-ref',
-          '--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(symref)',
-          'refs/heads',
-          'refs/remotes',
-          'refs/tags',
-        ],
-        commandOptions,
-      ),
-    ])
+    const [historyResult, refsResult, statusResult, branchResult] =
+      await Promise.all([
+        execFileAsync(
+          'git',
+          [
+            'log',
+            '--branches',
+            '--remotes',
+            '--tags',
+            '--date-order',
+            '-z',
+            '--format=%H%x00%P%x00%D%x00%s%x00%an%x00%aI',
+          ],
+          commandOptions,
+        ),
+        execFileAsync(
+          'git',
+          [
+            'for-each-ref',
+            '--format=%(refname)%00%(objectname)%00%(*objectname)%00%(HEAD)%00%(symref)',
+            'refs/heads',
+            'refs/remotes',
+            'refs/tags',
+          ],
+          commandOptions,
+        ),
+        execFileAsync(
+          'git',
+          ['status', '--porcelain', '-z', '--untracked-files=all'],
+          commandOptions,
+        ),
+        execFileAsync('git', ['branch', '--show-current'], commandOptions),
+      ])
 
     const refsByCommit = new Map<string, GitReference[]>()
     for (const refLine of refsResult.stdout.split(/\r?\n/)) {
@@ -122,7 +129,55 @@ ipcMain.handle(
       })
     }
 
-    return commits
+    const branchName = branchResult.stdout.trim() || null
+    const headHash = branchName
+      ? commits.find((commit) =>
+          commit.branchTags.some(
+            (ref) => ref.kind === 'local' && ref.selected,
+          ),
+        )?.hash ?? null
+      : null
+    const stagedFiles = new Set<string>()
+    const unstagedFiles = new Set<string>()
+    const statusEntries = statusResult.stdout.split('\0')
+    for (let index = 0; index < statusEntries.length; index += 1) {
+      const entry = statusEntries[index]
+      if (!entry || entry.length < 4) {
+        continue
+      }
+
+      const indexStatus = entry[0]
+      const worktreeStatus = entry[1]
+      const filePath = entry.slice(3)
+      if (indexStatus !== ' ' && indexStatus !== '?') {
+        stagedFiles.add(filePath)
+      }
+      if (worktreeStatus !== ' ' && worktreeStatus !== '?') {
+        unstagedFiles.add(filePath)
+      }
+      if (indexStatus === '?' && worktreeStatus === '?') {
+        unstagedFiles.add(filePath)
+      }
+      if (
+        indexStatus === 'R' ||
+        indexStatus === 'C' ||
+        worktreeStatus === 'R' ||
+        worktreeStatus === 'C'
+      ) {
+        index += 1
+      }
+    }
+
+    return {
+      commits,
+      workingTree: {
+        hasChanges: statusResult.stdout.length > 0,
+        headHash,
+        branchName,
+        stagedFiles: Array.from(stagedFiles),
+        unstagedFiles: Array.from(unstagedFiles),
+      },
+    }
   },
 )
 

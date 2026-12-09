@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Archive,
   Check,
+  ChevronDown,
   ChevronRight,
   Download,
   GitBranch,
   GitCommitHorizontal,
   Laptop,
   PackageOpen,
+  Plus,
   Redo2,
   Undo2,
   Upload,
@@ -22,6 +24,37 @@ import './Proyecto.css'
 
 type ProyectoProps = {
   folderPath: string
+}
+
+type DisplayCommit = GitCommitInfo & {
+  isWorkingTree?: boolean
+}
+
+function getWorkingTreeCommitHash(headHash: string): string {
+  return `working-tree:${headHash}`
+}
+
+function FileActions({ label }: { label: string }) {
+  return (
+    <span className="project-window__working-tree-actions">
+      <button
+        aria-label={`Undo ${label}`}
+        className="project-window__working-tree-action"
+        title={`Undo ${label}`}
+        type="button"
+      >
+        <Undo2 size={14} aria-hidden="true" />
+      </button>
+      <button
+        aria-label={`Add ${label}`}
+        className="project-window__working-tree-action"
+        title={`Add ${label}`}
+        type="button"
+      >
+        <Plus size={14} aria-hidden="true" />
+      </button>
+    </span>
+  )
 }
 
 const gitToolbarCommands = [
@@ -305,6 +338,13 @@ function TerminalPanel({ folderPath }: ProyectoProps) {
 
 function Proyecto({ folderPath }: ProyectoProps) {
   const [commits, setCommits] = useState<GitCommitInfo[]>([])
+  const [workingTree, setWorkingTree] = useState<GitWorkingTreeInfo>({
+    hasChanges: false,
+    headHash: null,
+    branchName: null,
+    stagedFiles: [],
+    unstagedFiles: [],
+  })
   const [selectedCommitHash, setSelectedCommitHash] = useState<string | null>(
     null,
   )
@@ -318,13 +358,52 @@ function Proyecto({ folderPath }: ProyectoProps) {
     null,
   )
   const [modifiedFilesLoading, setModifiedFilesLoading] = useState(false)
+  const [unstagedFilesExpanded, setUnstagedFilesExpanded] = useState(true)
+  const [stagedFilesExpanded, setStagedFilesExpanded] = useState(true)
+  const [commitMessage, setCommitMessage] = useState('')
   const [localBranchesExpanded, setLocalBranchesExpanded] = useState(false)
   const [remoteBranchesExpanded, setRemoteBranchesExpanded] = useState(false)
   const selectedCommit =
     commits.find((commit) => commit.hash === selectedCommitHash) ?? null
+  const workingTreeCommitHash = workingTree.headHash
+    ? getWorkingTreeCommitHash(workingTree.headHash)
+    : null
+  const isWorkingTreeSelected =
+    workingTree.hasChanges &&
+    selectedCommitHash !== null &&
+    selectedCommitHash === workingTreeCommitHash
+  const isCommitReady =
+    workingTree.stagedFiles.length > 0 && commitMessage.trim().length > 0
+  const displayCommits = useMemo<DisplayCommit[]>(() => {
+    if (!workingTree.hasChanges || !workingTree.headHash) {
+      return commits
+    }
+
+    return [
+      {
+        hash: getWorkingTreeCommitHash(workingTree.headHash),
+        parents: [workingTree.headHash],
+        branchTags: workingTree.branchName
+          ? [
+              {
+                kind: 'local',
+                name: workingTree.branchName,
+                selected: true,
+              },
+            ]
+          : [],
+        decorations: '',
+        comment: '',
+        author: '',
+        date: '',
+        isWorkingTree: true,
+      },
+      ...commits,
+    ]
+  }, [commits, workingTree])
   const graphLayout = useMemo(
-    () => routeCommitGraph(commits),
-    [commits],
+    () => routeCommitGraph(displayCommits),
+    [displayCommits],
   )
   const { localBranches, remoteBranches } = useMemo(() => {
     const localBranchesByName = new Map<string, boolean>()
@@ -358,12 +437,12 @@ function Proyecto({ folderPath }: ProyectoProps) {
     () => getBranchDisplayRefs(commits),
     [commits],
   )
-  const getGraphCommitHashAt = (
+  const getGraphCommitAt = (
     cell: HTMLTableCellElement,
     clientY: number,
-  ): string | null => {
+  ): DisplayCommit | null => {
     const bounds = cell.getBoundingClientRect()
-    if (commits.length === 0 || bounds.height === 0) {
+    if (displayCommits.length === 0 || bounds.height === 0) {
       return null
     }
 
@@ -372,10 +451,10 @@ function Proyecto({ folderPath }: ProyectoProps) {
       Math.min(1, (clientY - bounds.top) / bounds.height),
     )
     const rowIndex = Math.min(
-      commits.length - 1,
-      Math.floor(relativeY * commits.length),
+      displayCommits.length - 1,
+      Math.floor(relativeY * displayCommits.length),
     )
-    return commits[rowIndex]?.hash ?? null
+    return displayCommits[rowIndex] ?? null
   }
 
   useEffect(() => {
@@ -385,6 +464,14 @@ function Proyecto({ folderPath }: ProyectoProps) {
     setSelectedCommitHash(null)
     setHoveredCommitHash(null)
     setCommits([])
+    setWorkingTree({
+      hasChanges: false,
+      headHash: null,
+      branchName: null,
+      stagedFiles: [],
+      unstagedFiles: [],
+    })
+    setCommitMessage('')
     setHistoryLoading(true)
     setHistoryError(null)
 
@@ -395,14 +482,22 @@ function Proyecto({ folderPath }: ProyectoProps) {
 
       refreshing = true
       try {
-        const history = await window.ipcRenderer.getGitHistory(folderPath)
+        const snapshot = await window.ipcRenderer.getGitHistory(folderPath)
+        const history = snapshot.commits
         if (active) {
           lastErrorMessage = null
           setCommits(history)
+          setWorkingTree(snapshot.workingTree)
           setHistoryError(null)
+          const workingTreeCommitHash =
+            snapshot.workingTree.hasChanges &&
+            snapshot.workingTree.headHash
+              ? getWorkingTreeCommitHash(snapshot.workingTree.headHash)
+              : null
           setSelectedCommitHash((selectedHash) =>
             selectedHash &&
-            history.some((commit) => commit.hash === selectedHash)
+            (history.some((commit) => commit.hash === selectedHash) ||
+              selectedHash === workingTreeCommitHash)
               ? selectedHash
               : null,
           )
@@ -652,13 +747,14 @@ function Proyecto({ folderPath }: ProyectoProps) {
                         </td>
                       </tr>
                     ) : null}
-                    {commits.map((commit, index) => {
+                    {displayCommits.map((commit, index) => {
                     const routedCommit = graphLayout.nodes[index]
                     if (!routedCommit) {
                       throw new Error(
                         `No existe el enrutamiento del commit "${commit.hash}".`,
                       )
                     }
+                    const isWorkingTreeCommit = commit.isWorkingTree === true
                     const isCommitSelected =
                       selectedCommitHash === commit.hash
                     const isCommitHovered = hoveredCommitHash === commit.hash
@@ -708,7 +804,8 @@ function Proyecto({ folderPath }: ProyectoProps) {
                       onClick={() => setSelectedCommitHash(commit.hash)}
                     >
                       <td className="project-window__commit-refs">
-                        {commit.branchTags.length > 0 ? (
+                        {!isWorkingTreeCommit &&
+                        commit.branchTags.length > 0 ? (
                           <div className="project-window__ref-list">
                             {groupCommitRefs(commit.branchTags).map((ref) => {
                               const key = `${ref.kind}:${ref.name}`
@@ -794,7 +891,7 @@ function Proyecto({ folderPath }: ProyectoProps) {
                               )
                             })}
                           </div>
-                        ) : isCommitHighlighted ? (
+                        ) : !isWorkingTreeCommit && isCommitHighlighted ? (
                           <div className="project-window__ref-list">
                             <span
                               className={[
@@ -849,42 +946,46 @@ function Proyecto({ folderPath }: ProyectoProps) {
                         ) : null}
                       </td>
                       <td className="project-window__commit-sha">
-                        <code title={commit.hash}>{commit.hash.slice(0, 7)}</code>
+                        {isWorkingTreeCommit ? null : (
+                          <code title={commit.hash}>
+                            {commit.hash.slice(0, 7)}
+                          </code>
+                        )}
                       </td>
                       {index === 0 ? (
                         <td
                           className="project-window__commit-graph"
-                          rowSpan={commits.length}
+                          rowSpan={displayCommits.length}
                           style={{
                             width: graphLayout.width,
                             minWidth: graphLayout.width,
                           }}
                           onPointerEnter={(event) => {
-                            const hash = getGraphCommitHashAt(
+                            const graphCommit = getGraphCommitAt(
                               event.currentTarget,
                               event.clientY,
                             )
-                            if (hash) {
-                              setHoveredCommitHash(hash)
+                            if (graphCommit) {
+                              setHoveredCommitHash(graphCommit.hash)
                             }
                           }}
                           onPointerMove={(event) => {
-                            const hash = getGraphCommitHashAt(
+                            const graphCommit = getGraphCommitAt(
                               event.currentTarget,
                               event.clientY,
                             )
-                            if (hash) {
-                              setHoveredCommitHash(hash)
+                            if (graphCommit) {
+                              setHoveredCommitHash(graphCommit.hash)
                             }
                           }}
                           onClick={(event) => {
                             event.stopPropagation()
-                            const hash = getGraphCommitHashAt(
+                            const graphCommit = getGraphCommitAt(
                               event.currentTarget,
                               event.clientY,
                             )
-                            if (hash) {
-                              setSelectedCommitHash(hash)
+                            if (graphCommit) {
+                              setSelectedCommitHash(graphCommit.hash)
                             }
                           }}
                         >
@@ -919,7 +1020,130 @@ function Proyecto({ folderPath }: ProyectoProps) {
           aria-label="Información del elemento seleccionado"
         >
           <h2 className="project-window__panel-title">Detalles</h2>
-          {selectedCommit ? (
+          {isWorkingTreeSelected ? (
+            <div className="project-window__details-content project-window__details-content--working-tree">
+              <section className="project-window__working-tree-section">
+                <div className="project-window__working-tree-heading">
+                  <button
+                    aria-expanded={unstagedFilesExpanded}
+                    aria-controls="working-tree-unstaged-files"
+                    className="project-window__working-tree-toggle"
+                    onClick={() =>
+                      setUnstagedFilesExpanded((expanded) => !expanded)
+                    }
+                    type="button"
+                  >
+                    <ChevronDown
+                      className={
+                        unstagedFilesExpanded
+                          ? 'project-window__working-tree-chevron'
+                          : 'project-window__working-tree-chevron project-window__working-tree-chevron--collapsed'
+                      }
+                      size={14}
+                      aria-hidden="true"
+                    />
+                    <span>Changed Files</span>
+                  </button>
+                  <FileActions label="Changed Files" />
+                </div>
+                {unstagedFilesExpanded ? (
+                  <ul
+                    className="project-window__working-tree-files"
+                    id="working-tree-unstaged-files"
+                  >
+                    {workingTree.unstagedFiles.length > 0 ? (
+                      workingTree.unstagedFiles.map((file) => (
+                        <li
+                          className="project-window__working-tree-file"
+                          key={file}
+                        >
+                          <code>{file}</code>
+                          <FileActions label={file} />
+                        </li>
+                      ))
+                    ) : (
+                      <li className="project-window__working-tree-empty">
+                        No unstaged files
+                      </li>
+                    )}
+                  </ul>
+                ) : null}
+              </section>
+
+              <section className="project-window__working-tree-section">
+                <div className="project-window__working-tree-heading">
+                  <button
+                    aria-expanded={stagedFilesExpanded}
+                    aria-controls="working-tree-staged-files"
+                    className="project-window__working-tree-toggle"
+                    onClick={() =>
+                      setStagedFilesExpanded((expanded) => !expanded)
+                    }
+                    type="button"
+                  >
+                    <ChevronDown
+                      className={
+                        stagedFilesExpanded
+                          ? 'project-window__working-tree-chevron'
+                          : 'project-window__working-tree-chevron project-window__working-tree-chevron--collapsed'
+                      }
+                      size={14}
+                      aria-hidden="true"
+                    />
+                    <span>Staged Files</span>
+                  </button>
+                  <FileActions label="Staged Files" />
+                </div>
+                {stagedFilesExpanded ? (
+                  <ul
+                    className="project-window__working-tree-files"
+                    id="working-tree-staged-files"
+                  >
+                    {workingTree.stagedFiles.length > 0 ? (
+                      workingTree.stagedFiles.map((file) => (
+                        <li
+                          className="project-window__working-tree-file"
+                          key={file}
+                        >
+                          <code>{file}</code>
+                          <FileActions label={file} />
+                        </li>
+                      ))
+                    ) : (
+                      <li className="project-window__working-tree-empty">
+                        No staged files
+                      </li>
+                    )}
+                  </ul>
+                ) : null}
+              </section>
+
+              <section className="project-window__working-tree-commit">
+                <h3 className="project-window__working-tree-commit-title">
+                  <span>Commit</span>
+                  <Archive size={16} aria-hidden="true" />
+                </h3>
+                <textarea
+                  aria-label="Commit message"
+                  className="project-window__commit-message"
+                  onChange={(event) => setCommitMessage(event.target.value)}
+                  placeholder="Commit message"
+                  value={commitMessage}
+                />
+                <button
+                  aria-disabled={!isCommitReady}
+                  className={`project-window__commit-button ${
+                    isCommitReady
+                      ? 'project-window__commit-button--ready'
+                      : 'project-window__commit-button--not-ready'
+                  }`}
+                  type="button"
+                >
+                  Commit
+                </button>
+              </section>
+            </div>
+          ) : selectedCommit ? (
             <div className="project-window__details-content">
               <dl className="project-window__details-list">
                 <div className="project-window__details-item">

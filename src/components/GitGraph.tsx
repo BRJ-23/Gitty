@@ -53,7 +53,7 @@ export default function GitGraph({
             width={rightLineX - node.x}
             height={radius * 2}
             fill={
-              node.hash === selectedCommitHash
+              !node.isWorkingTree && node.hash === selectedCommitHash
                 ? getBaseGraphColor(node.color)
                 : getDarkGraphColor(node.color)
             }
@@ -72,6 +72,9 @@ export default function GitGraph({
       ))}
       {layout.nodes.map((node) => {
         const radius = getCommitCircleRadius(node)
+        if (node.isWorkingTree) {
+          return null
+        }
 
         return (
           <line
@@ -95,6 +98,7 @@ export default function GitGraph({
             fill={node.isMerge ? node.color : 'var(--color-dark)'}
             stroke={node.color}
             strokeWidth={2}
+            strokeDasharray={node.isWorkingTree ? '3 2' : undefined}
           />
         )
       })}
