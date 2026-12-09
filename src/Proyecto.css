@@ -11,24 +11,42 @@
 
 .project-window__toolbar {
   display: flex;
-  min-height: 44px;
+  min-height: 0;
   align-items: center;
-  gap: 28px;
+  justify-content: center;
+  gap: 8px;
   padding: 0 16px;
   border-bottom: 1px solid #41454d;
   background: #272a31;
   font-size: 13px;
 }
 
-.project-window__toolbar-title {
-  font-weight: 600;
+.project-window__toolbar-command {
+  display: flex;
+  min-width: 64px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 4px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #c1c4cb;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
 }
 
-.project-window__toolbar-options {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  color: #c1c4cb;
+.project-window__toolbar-command:hover {
+  background: #3a3e47;
+  color: #fff;
+}
+
+.project-window__toolbar-command-icon {
+  width: 16px;
+  height: 16px;
 }
 
 .project-window__workspace {

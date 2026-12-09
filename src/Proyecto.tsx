@@ -1,5 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronRight, Laptop } from 'lucide-react'
+import {
+  Archive,
+  Check,
+  ChevronRight,
+  Download,
+  GitBranch,
+  GitCommitHorizontal,
+  Laptop,
+  PackageOpen,
+  Redo2,
+  Undo2,
+  Upload,
+} from 'lucide-react'
 import { FitAddon } from 'xterm-addon-fit'
 import { Terminal } from 'xterm'
 import GitGraph from './components/GitGraph'
@@ -11,6 +23,17 @@ import './Proyecto.css'
 type ProyectoProps = {
   folderPath: string
 }
+
+const gitToolbarCommands = [
+  { label: 'Undo', Icon: Undo2 },
+  { label: 'Redo', Icon: Redo2 },
+  { label: 'Commit', Icon: GitCommitHorizontal },
+  { label: 'Pull', Icon: Download },
+  { label: 'Push', Icon: Upload },
+  { label: 'Branch', Icon: GitBranch },
+  { label: 'Stash', Icon: Archive },
+  { label: 'Pop', Icon: PackageOpen },
+]
 
 type DisplayCommitRef =
   | {
@@ -434,13 +457,24 @@ function Proyecto({ folderPath }: ProyectoProps) {
 
   return (
     <div className="project-window">
-      <div className="project-window__toolbar" aria-label="Barra de opciones superior">
-        <span className="project-window__toolbar-title">Proyecto</span>
-        <div className="project-window__toolbar-options">
-          <span>Archivo</span>
-          <span>Editar</span>
-          <span>Ver</span>
-        </div>
+      <div
+        className="project-window__toolbar"
+        role="toolbar"
+        aria-label="Comandos Git"
+      >
+        {gitToolbarCommands.map(({ label, Icon }) => (
+          <button
+            className="project-window__toolbar-command"
+            key={label}
+            type="button"
+          >
+            <span>{label}</span>
+            <Icon
+              className="project-window__toolbar-command-icon"
+              aria-hidden="true"
+            />
+          </button>
+        ))}
       </div>
 
       <div className="project-window__workspace">
