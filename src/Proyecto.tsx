@@ -380,37 +380,60 @@ function Proyecto({ folderPath }: ProyectoProps) {
 
   useEffect(() => {
     let active = true
+    let refreshing = false
+    let lastErrorMessage: string | null = null
     setSelectedCommitHash(null)
     setHoveredCommitHash(null)
     setCommits([])
     setHistoryLoading(true)
     setHistoryError(null)
 
-    void window.ipcRenderer
-      .getGitHistory(folderPath)
-      .then((history) => {
+    const refreshHistory = async () => {
+      if (!active || refreshing) {
+        return
+      }
+
+      refreshing = true
+      try {
+        const history = await window.ipcRenderer.getGitHistory(folderPath)
         if (active) {
+          lastErrorMessage = null
           setCommits(history)
-        }
-      })
-      .catch((error: unknown) => {
-        console.error('No se pudo cargar el historial Git.', error)
-        if (active) {
-          setHistoryError(
-            error instanceof Error
-              ? error.message
-              : 'No se pudo cargar el historial Git.',
+          setHistoryError(null)
+          setSelectedCommitHash((selectedHash) =>
+            selectedHash &&
+            history.some((commit) => commit.hash === selectedHash)
+              ? selectedHash
+              : null,
           )
         }
-      })
-      .finally(() => {
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'No se pudo actualizar el historial Git.'
+        if (active) {
+          if (message !== lastErrorMessage) {
+            console.error('No se pudo actualizar el historial Git.', error)
+            lastErrorMessage = message
+          }
+          setHistoryError(message)
+        }
+      } finally {
+        refreshing = false
         if (active) {
           setHistoryLoading(false)
         }
-      })
+      }
+    }
 
+    void refreshHistory()
+    const refreshTimer = window.setInterval(() => {
+      void refreshHistory()
+    }, 2000)
     return () => {
       active = false
+      window.clearInterval(refreshTimer)
     }
   }, [folderPath])
 
@@ -602,7 +625,7 @@ function Proyecto({ folderPath }: ProyectoProps) {
                       Cargando historial…
                     </td>
                   </tr>
-                ) : historyError ? (
+                ) : historyError && commits.length === 0 ? (
                   <tr>
                     <td
                       className="project-window__history-message project-window__history-message--error"
@@ -618,7 +641,18 @@ function Proyecto({ folderPath }: ProyectoProps) {
                     </td>
                   </tr>
                 ) : (
-                  commits.map((commit, index) => {
+                  <>
+                    {historyError ? (
+                      <tr>
+                        <td
+                          className="project-window__history-message project-window__history-message--error"
+                          colSpan={6}
+                        >
+                          {historyError}
+                        </td>
+                      </tr>
+                    ) : null}
+                    {commits.map((commit, index) => {
                     const routedCommit = graphLayout.nodes[index]
                     if (!routedCommit) {
                       throw new Error(
@@ -867,7 +901,8 @@ function Proyecto({ folderPath }: ProyectoProps) {
                       <td>{formatCommitDateTime(commit.date)}</td>
                     </tr>
                     )
-                  })
+                    })}
+                  </>
                 )}
               </tbody>
             </table>
