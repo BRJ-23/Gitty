@@ -155,11 +155,20 @@
 }
 
 .project-window__commit-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--color-cursor);
+}
+
+.project-window__commit-row--selected {
+  background: var(--color-selected);
+}
+
+.project-window__commit-row--selected:hover {
+  background: var(--color-selected);
 }
 
 .project-window__commit-row {
   height: 36px;
+  cursor: pointer;
 }
 
 .project-window__commit-row > td {
@@ -188,6 +197,7 @@
   padding: 0 !important;
   vertical-align: top !important;
   overflow: visible !important;
+  background: var(--color-dark);
 }
 
 .project-window__commit-graph-svg {

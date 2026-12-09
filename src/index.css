@@ -5,6 +5,9 @@
   --color-light: #272a31;
   --color-dark: #1c1e23;
   --color-very-dark: #131418;
+
+  --color-cursor: #212939;
+  --color-selected: #25334f;
   
   --color-graph-1: #195f71;
   --color-graph-1-light: #15a0bf;

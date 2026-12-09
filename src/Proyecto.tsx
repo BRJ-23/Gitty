@@ -241,6 +241,9 @@ function TerminalPanel({ folderPath }: ProyectoProps) {
 
 function Proyecto({ folderPath }: ProyectoProps) {
   const [commits, setCommits] = useState<GitCommitInfo[]>([])
+  const [selectedCommitHash, setSelectedCommitHash] = useState<string | null>(
+    null,
+  )
   const [historyError, setHistoryError] = useState<string | null>(null)
   const [historyLoading, setHistoryLoading] = useState(true)
   const [localBranchesExpanded, setLocalBranchesExpanded] = useState(false)
@@ -472,7 +475,12 @@ function Proyecto({ folderPath }: ProyectoProps) {
                     }
 
                     return (
-                    <tr className="project-window__commit-row" key={commit.hash}>
+                    <tr
+                      aria-selected={selectedCommitHash === commit.hash}
+                      className={`project-window__commit-row${selectedCommitHash === commit.hash ? ' project-window__commit-row--selected' : ''}`}
+                      key={commit.hash}
+                      onClick={() => setSelectedCommitHash(commit.hash)}
+                    >
                       <td className="project-window__commit-refs">
                         {commit.branchTags.length > 0 ? (
                           <div className="project-window__ref-list">
